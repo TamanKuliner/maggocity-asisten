@@ -1,0 +1,462 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny all unspecified paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'tamankuliner.islamicity@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'segment', 'points', 'streakDays', 'totalWasteKg', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'segment', 'points', 'streakDays',
+          'totalWasteKg', 'highContrast', 'fontScale', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        data.segment in ['rumah_tangga', 'tamankuliner', 'kurir', 'operator'] &&
+        data.points is number && data.points >= 0 && data.points <= 10000000 &&
+        data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 3650 &&
+        data.totalWasteKg is number && data.totalWasteKg >= 0 && data.totalWasteKg <= 1000000 &&
+        (!('highContrast' in data) || data.highContrast is bool) &&
+        (!('fontScale' in data) || data.fontScale in ['normal', 'large', 'xlarge']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'segment', 'points', 'streakDays', 'totalWasteKg', 'badges', 'isPublic', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'segment', 'points', 'streakDays', 'totalWasteKg', 'badges', 'isPublic', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.segment in ['rumah_tangga', 'tamankuliner'] &&
+        data.points is number && data.points >= 0 && data.points <= 10000000 &&
+        data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 3650 &&
+        data.totalWasteKg is number && data.totalWasteKg >= 0 && data.totalWasteKg <= 1000000 &&
+        data.badges is list && data.badges.size() <= 10 &&
+        (data.badges.size() == 0 || (data.badges[0] is string && data.badges[0].size() <= 40)) &&
+        data.isPublic is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMaggotBatch(data) {
+      return data.keys().hasAll([
+          'ownerId', 'batchCode', 'stage', 'hubName', 'trayCount', 'eggGrams',
+          'biomassKg', 'feedInputKg', 'tempC', 'humidityPct', 'moisturePct',
+          'ammoniaPpm', 'autoWorkflow', 'isSharedHub', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'batchCode', 'stage', 'hubName', 'trayCount', 'eggGrams',
+          'biomassKg', 'feedInputKg', 'tempC', 'humidityPct', 'moisturePct',
+          'ammoniaPpm', 'autoWorkflow', 'isSharedHub', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.batchCode is string && data.batchCode.size() >= 3 && data.batchCode.size() <= 32 && data.batchCode.matches('^[A-Z0-9\\-]+$') &&
+        data.stage in ['Telur', 'Baby Maggot', 'Larva Dewasa', 'Prepupa', 'Pupa', 'Lalat BSF'] &&
+        data.hubName is string && data.hubName.size() >= 2 && data.hubName.size() <= 80 &&
+        data.trayCount is number && data.trayCount >= 1 && data.trayCount <= 5000 &&
+        data.eggGrams is number && data.eggGrams >= 0 && data.eggGrams <= 50000 &&
+        data.biomassKg is number && data.biomassKg >= 0 && data.biomassKg <= 100000 &&
+        data.feedInputKg is number && data.feedInputKg >= 0 && data.feedInputKg <= 500000 &&
+        data.tempC is number && data.tempC >= 10 && data.tempC <= 55 &&
+        data.humidityPct is number && data.humidityPct >= 10 && data.humidityPct <= 100 &&
+        data.moisturePct is number && data.moisturePct >= 10 && data.moisturePct <= 100 &&
+        data.ammoniaPpm is number && data.ammoniaPpm >= 0 && data.ammoniaPpm <= 200 &&
+        data.autoWorkflow is bool &&
+        data.isSharedHub is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWasteReport(data) {
+      return data.keys().hasAll([
+          'ownerId', 'reporterName', 'sourceType', 'category', 'weightKg',
+          'zoneAddress', 'scheduledSlot', 'status', 'pointsEarned', 'lat', 'lng',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'reporterName', 'sourceType', 'category', 'weightKg',
+          'zoneAddress', 'scheduledSlot', 'status', 'pointsEarned', 'lat', 'lng',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 80 &&
+        data.sourceType in ['rumah_tangga', 'tamankuliner'] &&
+        data.category in ['Sayur & Buah', 'Sisa Masakan', 'Ampas Kopi & Teh', 'Limbah Pasar Organik'] &&
+        data.weightKg is number && data.weightKg > 0 && data.weightKg <= 10000 &&
+        data.zoneAddress is string && data.zoneAddress.size() >= 3 && data.zoneAddress.size() <= 140 &&
+        data.scheduledSlot is string && data.scheduledSlot.size() >= 3 && data.scheduledSlot.size() <= 60 &&
+        data.status in ['Menunggu Kurir', 'Kurir Menuju Lokasi', 'Sedang Ditimbang', 'Diproses di Hub BSF'] &&
+        data.pointsEarned is number && data.pointsEarned >= 0 && data.pointsEarned <= 500000 &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRewardRedemption(data) {
+      return data.keys().hasAll([
+          'ownerId', 'partnerName', 'rewardItem', 'pointsSpent', 'voucherCode', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'partnerName', 'rewardItem', 'pointsSpent', 'voucherCode', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.partnerName is string && data.partnerName.size() >= 2 && data.partnerName.size() <= 100 &&
+        data.rewardItem is string && data.rewardItem.size() >= 2 && data.rewardItem.size() <= 100 &&
+        data.pointsSpent is number && data.pointsSpent > 0 && data.pointsSpent <= 1000000 &&
+        data.voucherCode is string && data.voucherCode.size() >= 4 && data.voucherCode.size() <= 32 &&
+        data.status in ['Aktif', 'Ditukar'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDigitalTransaction(data) {
+      return data.keys().hasAll([
+          'ownerId', 'itemLabel', 'paymentMethod', 'amountIdr', 'status', 'referenceCode', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'itemLabel', 'paymentMethod', 'amountIdr', 'status', 'referenceCode', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.itemLabel is string && data.itemLabel.size() >= 2 && data.itemLabel.size() <= 120 &&
+        data.paymentMethod in ['QRIS', 'GoPay', 'OVO', 'Dana', 'Virtual Account'] &&
+        data.amountIdr is number && data.amountIdr > 0 && data.amountIdr <= 500000000 &&
+        data.status in ['Menunggu', 'Lunas'] &&
+        data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserNotification(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'body', 'category', 'isRead', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'body', 'category', 'isRead', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 240 &&
+        data.category in ['jadwal', 'kurir', 'poin', 'sikluskita', 'maintenance'] &&
+        data.isRead is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidIotTechnicalIssue(data) {
+      return data.keys().hasAll([
+          'ownerId', 'batchId', 'batchCode', 'hubName', 'issueType', 'severity',
+          'description', 'tempC', 'humidityPct', 'outOfRangeTriggered',
+          'notifiedTeam', 'status', 'isSharedHubIssue', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'batchId', 'batchCode', 'hubName', 'issueType', 'severity',
+          'description', 'tempC', 'humidityPct', 'outOfRangeTriggered',
+          'notifiedTeam', 'status', 'isSharedHubIssue', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.batchId) &&
+        data.batchCode is string && data.batchCode.size() >= 3 && data.batchCode.size() <= 32 && data.batchCode.matches('^[A-Z0-9\\-]+$') &&
+        data.hubName is string && data.hubName.size() >= 2 && data.hubName.size() <= 80 &&
+        data.issueType in ['Sensor Suhu Drift', 'Sensor Kelembaban Error', 'Aktuator Misting Macet', 'Koneksi Gateway Putus', 'Kalibrasi Ulang Chamber'] &&
+        data.severity in ['Rendah', 'Sedang', 'Kritis'] &&
+        data.description is string && data.description.size() >= 3 && data.description.size() <= 240 &&
+        data.tempC is number && data.tempC >= 0 && data.tempC <= 80 &&
+        data.humidityPct is number && data.humidityPct >= 0 && data.humidityPct <= 100 &&
+        data.outOfRangeTriggered is bool &&
+        data.notifiedTeam is string && data.notifiedTeam.size() >= 2 && data.notifiedTeam.size() <= 60 &&
+        data.status in ['Dilaporkan', 'Ditangani Teknisi', 'Selesai'] &&
+        data.isSharedHubIssue is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiklusKitaSyncLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'hubCode', 'syncedWasteKg', 'syncedBatchesCount', 'syncStatus', 'isSharedSync', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'hubCode', 'syncedWasteKg', 'syncedBatchesCount', 'syncStatus', 'isSharedSync', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.hubCode is string && data.hubCode.size() >= 2 && data.hubCode.size() <= 40 &&
+        data.syncedWasteKg is number && data.syncedWasteKg >= 0 && data.syncedWasteKg <= 1000000 &&
+        data.syncedBatchesCount is number && data.syncedBatchesCount >= 0 && data.syncedBatchesCount <= 10000 &&
+        data.syncStatus in ['Tersinkron', 'Tertunda'] &&
+        data.isSharedSync is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFeedLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'batchId', 'batchCode', 'hubName', 'feedType',
+          'quantityKg', 'biomassGainKg', 'conversionEfficiencyPct',
+          'notes', 'isSharedHubFeed', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'batchId', 'batchCode', 'hubName', 'feedType',
+          'quantityKg', 'biomassGainKg', 'conversionEfficiencyPct',
+          'notes', 'isSharedHubFeed', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.batchId) &&
+        data.batchCode is string && data.batchCode.size() >= 3 && data.batchCode.size() <= 32 && data.batchCode.matches('^[A-Z0-9\\-]+$') &&
+        data.hubName is string && data.hubName.size() >= 2 && data.hubName.size() <= 80 &&
+        data.feedType in ['Sayur & Buah', 'Sisa Masakan', 'Ampas Kopi & Teh', 'Limbah Pasar Organik', 'Dedak & Fermentasi Organik'] &&
+        data.quantityKg is number && data.quantityKg > 0 && data.quantityKg <= 50000 &&
+        data.biomassGainKg is number && data.biomassGainKg >= 0 && data.biomassGainKg <= 20000 &&
+        data.conversionEfficiencyPct is number && data.conversionEfficiencyPct >= 0 && data.conversionEfficiencyPct <= 100 &&
+        data.notes is string && data.notes.size() <= 160 &&
+        data.isSharedHubFeed is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Match Blocks
+    // -------------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().segment in ['rumah_tangga', 'tamankuliner'] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'points', 'streakDays', 'totalWasteKg', 'highContrast', 'fontScale', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (existing().isPublic == true || isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.isPublic == true || isAdmin());
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'points', 'streakDays', 'totalWasteKg', 'badges', 'isPublic', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /maggotBatches/{batchId} {
+      allow get: if isValidId(batchId) && isSignedIn() && (existing().ownerId == request.auth.uid || existing().isSharedHub == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || resource.data.isSharedHub == true || isAdmin());
+      allow create: if isValidId(batchId) &&
+        isSignedIn() &&
+        isValidMaggotBatch(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(batchId) &&
+        isSignedIn() &&
+        isValidMaggotBatch(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'stage', 'trayCount', 'eggGrams', 'biomassKg', 'feedInputKg',
+            'tempC', 'humidityPct', 'moisturePct', 'ammoniaPpm', 'autoWorkflow', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(batchId) && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+    }
+
+    match /wasteReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId) &&
+        isSignedIn() &&
+        isValidWasteReport(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'Menunggu Kurir' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId) &&
+        isSignedIn() &&
+        isValidWasteReport(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status != 'Diproses di Hub BSF' && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'weightKg', 'pointsEarned', 'scheduledSlot', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(reportId) && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+    }
+
+    match /redemptions/{redemptionId} {
+      allow get: if isValidId(redemptionId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(redemptionId) &&
+        isSignedIn() &&
+        isValidRewardRedemption(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(redemptionId) &&
+        isSignedIn() &&
+        isValidRewardRedemption(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status != 'Ditukar' && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+        );
+      allow delete: if isValidId(redemptionId) && isAdmin();
+    }
+
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(txId) &&
+        isSignedIn() &&
+        isValidDigitalTransaction(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(txId) &&
+        isSignedIn() &&
+        isValidDigitalTransaction(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status != 'Lunas' && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+        );
+      allow delete: if isValidId(txId) && isAdmin();
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notifId) &&
+        isSignedIn() &&
+        isValidUserNotification(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notifId) &&
+        isSignedIn() &&
+        isValidUserNotification(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']))
+        );
+      allow delete: if isValidId(notifId) && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+    }
+
+    match /siklusKitaLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || existing().isSharedSync == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || resource.data.isSharedSync == true || isAdmin());
+      allow create: if isValidId(logId) &&
+        isSignedIn() &&
+        isValidSiklusKitaSyncLog(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    match /iotIssues/{issueId} {
+      allow get: if isValidId(issueId) && isSignedIn() && (existing().ownerId == request.auth.uid || existing().isSharedHubIssue == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || resource.data.isSharedHubIssue == true || isAdmin());
+      allow create: if isValidId(issueId) &&
+        isSignedIn() &&
+        isValidIotTechnicalIssue(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'Dilaporkan' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(issueId) &&
+        isSignedIn() &&
+        isValidIotTechnicalIssue(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().batchId == existing().batchId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status != 'Selesai' && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(issueId) && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+    }
+
+    match /feedLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || existing().isSharedHubFeed == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || resource.data.isSharedHubFeed == true || isAdmin());
+      allow create: if isValidId(logId) &&
+        isSignedIn() &&
+        isValidFeedLog(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+    }
+  }
+}

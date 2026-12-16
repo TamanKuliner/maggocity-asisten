@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and accessibility preferences for MaggoCity.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "segment": { "type": "string", "enum": ["rumah_tangga", "tamankuliner", "kurir", "operator"] },
+        "points": { "type": "number" },
+        "streakDays": { "type": "number" },
+        "totalWasteKg": { "type": "number" },
+        "highContrast": { "type": "boolean" },
+        "fontScale": { "type": "string", "enum": ["normal", "large", "xlarge"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "segment", "points", "streakDays", "totalWasteKg", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public gamification leaderboard entry without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "segment": { "type": "string", "enum": ["rumah_tangga", "tamankuliner"] },
+        "points": { "type": "number" },
+        "streakDays": { "type": "number" },
+        "totalWasteKg": { "type": "number" },
+        "badges": { "type": "array" },
+        "isPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "segment", "points", "streakDays", "totalWasteKg", "badges", "isPublic", "updatedAt"]
+    },
+    "MaggotBatch": {
+      "title": "MaggotBatch",
+      "description": "Real-time Black Soldier Fly lifecycle inventory batch with IoT chamber metrics.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchCode": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "stage": { "type": "string", "enum": ["Telur", "Baby Maggot", "Larva Dewasa", "Prepupa", "Pupa", "Lalat BSF"] },
+        "hubName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "trayCount": { "type": "number" },
+        "eggGrams": { "type": "number" },
+        "biomassKg": { "type": "number" },
+        "feedInputKg": { "type": "number" },
+        "tempC": { "type": "number" },
+        "humidityPct": { "type": "number" },
+        "moisturePct": { "type": "number" },
+        "ammoniaPpm": { "type": "number" },
+        "autoWorkflow": { "type": "boolean" },
+        "isSharedHub": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "batchCode", "stage", "hubName", "trayCount", "eggGrams", "biomassKg", "feedInputKg", "tempC", "humidityPct", "moisturePct", "ammoniaPpm", "autoWorkflow", "isSharedHub", "createdAt", "updatedAt"]
+    },
+    "WasteReport": {
+      "title": "WasteReport",
+      "description": "Organic kitchen waste report submitted by households or TamanKuliner tenants.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sourceType": { "type": "string", "enum": ["rumah_tangga", "tamankuliner"] },
+        "category": { "type": "string", "enum": ["Sayur & Buah", "Sisa Masakan", "Ampas Kopi & Teh", "Limbah Pasar Organik"] },
+        "weightKg": { "type": "number" },
+        "zoneAddress": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "scheduledSlot": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["Menunggu Kurir", "Kurir Menuju Lokasi", "Sedang Ditimbang", "Diproses di Hub BSF"] },
+        "pointsEarned": { "type": "number" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "reporterName", "sourceType", "category", "weightKg", "zoneAddress", "scheduledSlot", "status", "pointsEarned", "lat", "lng", "createdAt", "updatedAt"]
+    },
+    "RewardRedemption": {
+      "title": "RewardRedemption",
+      "description": "MaggoPoints redemption record at local Bank Sampah partners.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partnerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "rewardItem": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "pointsSpent": { "type": "number" },
+        "voucherCode": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["Aktif", "Ditukar"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "partnerName", "rewardItem", "pointsSpent", "voucherCode", "status", "createdAt"]
+    },
+    "DigitalTransaction": {
+      "title": "DigitalTransaction",
+      "description": "Digital payment transaction for TamanKuliner subscriptions or BSF products.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemLabel": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "paymentMethod": { "type": "string", "enum": ["QRIS", "GoPay", "OVO", "Dana", "Virtual Account"] },
+        "amountIdr": { "type": "number" },
+        "status": { "type": "string", "enum": ["Menunggu", "Lunas"] },
+        "referenceCode": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "itemLabel", "paymentMethod", "amountIdr", "status", "referenceCode", "createdAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Real-time push notification record for schedules and delivery updates.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "category": { "type": "string", "enum": ["jadwal", "kurir", "poin", "sikluskita", "maintenance"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "body", "category", "isRead", "createdAt"]
+    },
+    "IotTechnicalIssue": {
+      "title": "IotTechnicalIssue",
+      "description": "IoT sensor technical issue report per BSF batch with automatic maintenance hub alert metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchCode": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "hubName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "issueType": { "type": "string", "enum": ["Sensor Suhu Drift", "Sensor Kelembaban Error", "Aktuator Misting Macet", "Koneksi Gateway Putus", "Kalibrasi Ulang Chamber"] },
+        "severity": { "type": "string", "enum": ["Rendah", "Sedang", "Kritis"] },
+        "description": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "tempC": { "type": "number" },
+        "humidityPct": { "type": "number" },
+        "outOfRangeTriggered": { "type": "boolean" },
+        "notifiedTeam": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["Dilaporkan", "Ditangani Teknisi", "Selesai"] },
+        "isSharedHubIssue": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "batchId", "batchCode", "hubName", "issueType", "severity", "description", "tempC", "humidityPct", "outOfRangeTriggered", "notifiedTeam", "status", "isSharedHubIssue", "createdAt", "updatedAt"]
+    },
+    "SiklusKitaSyncLog": {
+      "title": "SiklusKitaSyncLog",
+      "description": "Operational synchronization log with SiklusKita ecosystem.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hubCode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "syncedWasteKg": { "type": "number" },
+        "syncedBatchesCount": { "type": "number" },
+        "syncStatus": { "type": "string", "enum": ["Tersinkron", "Tertunda"] },
+        "isSharedSync": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "hubCode", "syncedWasteKg", "syncedBatchesCount", "syncStatus", "isSharedSync", "createdAt"]
+    },
+    "FeedLog": {
+      "title": "FeedLog",
+      "description": "Organic feed allocation log per maggot batch and resulting bioconversion efficiency.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchCode": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "hubName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "feedType": { "type": "string", "enum": ["Sayur & Buah", "Sisa Masakan", "Ampas Kopi & Teh", "Limbah Pasar Organik", "Dedak & Fermentasi Organik"] },
+        "quantityKg": { "type": "number" },
+        "biomassGainKg": { "type": "number" },
+        "conversionEfficiencyPct": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 160 },
+        "isSharedHubFeed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "batchId", "batchCode", "hubName", "feedType", "quantityKg", "biomassGainKg", "conversionEfficiencyPct", "notes", "isSharedHubFeed", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and accessibility preferences isolated per user."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public gamification leaderboard entries without PII."
+    },
+    "/maggotBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/MaggotBatch" },
+      "description": "BSF maggot lifecycle batches and IoT telemetry."
+    },
+    "/wasteReports/{reportId}": {
+      "schema": { "$ref": "#/entities/WasteReport" },
+      "description": "Household and TamanKuliner organic waste reports and pickup dispatch status."
+    },
+    "/redemptions/{redemptionId}": {
+      "schema": { "$ref": "#/entities/RewardRedemption" },
+      "description": "Reward point redemptions with local Bank Sampah partners."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/DigitalTransaction" },
+      "description": "Digital payment transaction records."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Scheduled pickup and live courier status notifications."
+    },
+    "/siklusKitaLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SiklusKitaSyncLog" },
+      "description": "Operational sync records between MaggoCity and SiklusKita."
+    },
+    "/iotIssues/{issueId}": {
+      "schema": { "$ref": "#/entities/IotTechnicalIssue" },
+      "description": "Per-batch IoT technical issue reports and automated environmental out-of-range alerts."
+    },
+    "/feedLogs/{logId}": {
+      "schema": { "$ref": "#/entities/FeedLog" },
+      "description": "Organic feed allocation and bioconversion efficiency history per maggot batch."
+    }
+  }
+}

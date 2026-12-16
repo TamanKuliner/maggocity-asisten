@@ -1,0 +1,6 @@
+{
+  "name": "MaggoCity",
+  "description": "Platform Superaplikasi Sirkular Ekonomi & Biokonversi Maggot BSF berbasis SDGs, IoT, Analitik Prediktif AI, Pelacakan Armada GPS, dan Bank Sampah.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
